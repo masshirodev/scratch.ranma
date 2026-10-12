@@ -6,6 +6,9 @@ local FIELDS = { name = true, argv = true, cmd = true, key = true, width = true,
                  height = true, cwd = true, desc = true }
 
 local store = ranma.store("scratch")
+-- The workspaces scratch hid, per session: kept apart from the pane ids, whose
+-- keys are spec names.
+local hidden = ranma.store("scratch.hidden")
 local specs, names = {}, {}
 -- The spec whose pane the next pane_open is: exec opens it after the bind
 -- returns, so the id only arrives in the hook.
@@ -114,6 +117,54 @@ local function show(spec, p, st, ended)
   if ended then ranma.action("respawn_pane") end
 end
 
+local function contains(list, v)
+  for _, x in ipairs(list) do if x == v then return true end end
+  return false
+end
+
+-- Whether a scratch program of this session still waits on workspace n.
+local function waits_on(session, n)
+  for _, name in ipairs(names) do
+    local p = find(name)
+    if p and p.session == session and p.workspace == n then return true end
+  end
+  return false
+end
+
+-- Keep the shown session's parking workspace out of the bar, the switcher and
+-- next/prev. The plugin remembers, per session, which workspaces it hid
+-- itself, so one it parked on before scratch.workspace changed is put back
+-- once nothing of its waits there, and one you hid yourself is left alone.
+-- `force` hides the parking workspace even while it is empty: as a program is
+-- parked, before ranma has moved it there.
+local function tidy(force)
+  local st = ranma.state()
+  local park = ranma.get("scratch.workspace")
+  local hid = hidden:get(st.session) or {}
+  local kept = {}
+  for _, n in ipairs(hid) do
+    if n == park then
+      -- written again below
+    elseif waits_on(st.session, n) then
+      kept[#kept + 1] = n
+    elseif contains(st.hidden, n) then
+      ranma.action("show_workspace " .. n)
+    end
+  end
+  if contains(st.hidden, park) then
+    if contains(hid, park) then kept[#kept + 1] = park end
+  elseif force or waits_on(st.session, park) then
+    ranma.action("hide_workspace " .. park)
+    kept[#kept + 1] = park
+  end
+  if #kept == #hid then
+    local same = true
+    for i, n in ipairs(kept) do if hid[i] ~= n then same = false end end
+    if same then return end
+  end
+  hidden:set(st.session, (#kept > 0) and kept or nil)
+end
+
 function M.toggle(name)
   local spec = specs[name]
   if not spec then return ranma.notify("scratch: no scratch named " .. tostring(name)) end
@@ -127,6 +178,7 @@ function M.toggle(name)
     p:focus()
     ranma.action("respawn_pane")
   elseif p.visible and st.focused == p.id then
+    tidy(true)
     ranma.action("move_to_workspace_silent " .. ranma.get("scratch.workspace"))
   elseif p.visible then
     p:focus()
@@ -203,6 +255,15 @@ function M.setup(list, opts)
   ranma.on("pane_open", on_open)
   ranma.on("pane_close", on_close)
   ranma.on("workspace_change", on_workspace)
+  -- Actions are refused while the config loads, so the parking workspace is
+  -- looked at from the hooks that follow a load, an upgrade or an attach, and
+  -- in each session as it is shown.
+  ranma.on("config_reload", function() tidy() end)
+  ranma.on("driver_change", function() tidy() end)
+  ranma.on("session_switch", function() tidy() end)
+  ranma.on("option_change", function(ev)
+    if ev.key == "scratch.workspace" then tidy() end
+  end)
 end
 
 return M

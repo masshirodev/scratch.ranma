@@ -22,11 +22,15 @@
 -- spec's key at WM mode's top level instead.
 --
 -- Hidden programs are parked on a workspace of their own (scratch.workspace,
--- 99 unless set), not in ranma's scratchpad, which stays yours. Each program's
--- pane id is kept in ranma.store("scratch"), so a config reload finds it again;
--- the pane is named after its spec, which is how a stale id is told apart.
+-- 99 unless set), not in ranma's scratchpad, which stays yours. scratch hides
+-- that workspace (hide_workspace), so the bar, the workspace switcher and
+-- workspace next/prev pass over it. Each program's pane id is kept in
+-- ranma.store("scratch"), so a config reload finds it again; the pane is named
+-- after its spec, which is how a stale id is told apart.
 -- Options (settings panel, "scratch" group): scratch.workspace, scratch.width,
 -- scratch.height.
+--
+-- Needs ranma 0.2.2 or newer, the first with hide_workspace.
 --
 -- ranma's plugin API: https://github.com/masshirodev/ranma/blob/main/doc/CONFIG.md ("Plugins", "Pane
 -- handles", "Hooks", "Commands").

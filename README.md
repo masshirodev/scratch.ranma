@@ -27,7 +27,7 @@ git clone https://github.com/masshirodev/scratch.ranma ~/.config/ranma/pack/plug
 
 and call `require("scratch").setup { ... }` in `init.lua`. Without a call to `setup` the plugin declares its options and does nothing else.
 
-Needs: Nothing beyond ranma.
+Needs: ranma 0.2.2 or newer (the first with `hide_workspace`).
 
 ## What it does
 
@@ -54,11 +54,15 @@ setup's second argument: { folder = "shift+z" }, or folder = false to bind each
 spec's key at WM mode's top level instead.
 
 Hidden programs are parked on a workspace of their own (scratch.workspace,
-99 unless set), not in ranma's scratchpad, which stays yours. Each program's
-pane id is kept in ranma.store("scratch"), so a config reload finds it again;
-the pane is named after its spec, which is how a stale id is told apart.
+99 unless set), not in ranma's scratchpad, which stays yours. scratch hides
+that workspace (hide_workspace), so the bar, the workspace switcher and
+workspace next/prev pass over it. Each program's pane id is kept in
+ranma.store("scratch"), so a config reload finds it again; the pane is named
+after its spec, which is how a stale id is told apart.
 Options (settings panel, "scratch" group): scratch.workspace, scratch.width,
 scratch.height.
+
+Needs ranma 0.2.2 or newer, the first with hide_workspace.
 ```
 
 ### Specs
@@ -87,13 +91,19 @@ The program sees `RANMA_SCRATCH=<name>` in its environment. An unknown field, a 
 
 ## How a hidden program is kept
 
-ranma 0.1.0 offers three places a program could wait while hidden. This plugin parks it on a workspace of its own.
+ranma offers three places a program could wait while hidden. This plugin parks it on a workspace of its own, and hides that workspace.
 
 - **`ranma popup`** is out. It is a blocking command for scripts: it waits for the program to end and closes the float when it does, and a bind cannot run it, since it would wait on the very ranma it asks. There is no way to hide a popup and show it again with its process alive.
 - **ranma's scratchpad** (`move_to_scratchpad`, `scratchpad_toggle`) keeps a process alive, but it is one layer for every pane in it: showing one named program there would show every other one, and your own scratchpad panes with them. Using it would break the one guarantee this plugin wants, that `alt+s` stays yours.
 - **A parking workspace** (`move_to_workspace_silent 99`) keeps the process running, hides that one pane alone, and leaves the scratchpad untouched. Showing it again is `move_to_workspace` back to where you are, then `float_size` and `snap center`. This is what scratch does.
 
-The cost is that the parking workspace is a real workspace. While anything is parked, the bar and the workspace switcher list it (`99:lazygit`), and `workspace 99` goes there. `workspace next` and `prev` wrap within 1 to 10, so they never land on it. Pick another number with `scratch.workspace` if 99 is yours. Each session parks on its own workspace 99, and a program stays in the session it was started in.
+scratch hides the parking workspace (`hide_workspace 99`) as it parks a program there, so the bar, the workspace switcher and `workspace next`/`prev` pass over it. `workspace 99` still goes there, and the bar shows it while you are on it. ranma keeps a hidden workspace across a config reload and an in-place upgrade (`ranma upgrade`, `install.sh`), and scratch looks again after each reload, upgrade, attach and session switch, and hides it if one of its programs waits there and it is not hidden.
+
+Pick another number with `scratch.workspace` if 99 is yours. scratch remembers which workspaces it hid itself, per session (`ranma.store("scratch.hidden")`), so after a change the old one is shown again once no program of scratch's waits there any more (summon them, and park them again on the new one); a workspace you hid yourself is left alone.
+
+Each session parks on its own workspace 99, and a program stays in the session it was started in: ranma cannot move one pane to another session, so summoning a program started elsewhere takes you to that session instead of bringing it to you.
+
+A server that ends takes its programs with it. ranma's snapshot (`restore`) keeps neither the hidden flag nor the programs' names, so restoring it after a fresh start brings a plain shell back in each parked program's place, and that workspace back into the bar. scratch leaves those shells alone, since none is its own; close them, and the next program started and parked hides the workspace again.
 
 Each program's pane id is kept in `ranma.store("scratch")`, so a config reload, which starts Lua over, still finds it. A stored id is trusted only while the pane by that id is still named after its spec, so an id left over from a restarted server never toggles somebody else's pane.
 
