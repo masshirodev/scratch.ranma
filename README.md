@@ -46,10 +46,13 @@ leader Z (shift+z) opens the scratch folder; a spec's key toggles it:
   hidden        bring it back over the workspace you are on (a program
                 started in another session takes you to that session)
   ended         start it again (or respawn its pane, under remain_on_exit)
+A spec with multiple = true is not toggled: every press starts another one,
+an ordinary float from then on (ranma's own keys hide, move and close it).
 The palette's `scratch NAME` does the same, completing the names.
 
 A spec: name (required), argv (a list of words) or cmd (a shell line), and
-optionally key, width and height (percent of the workspace), cwd and desc.
+optionally key, width and height (percent of the workspace), cwd, desc and
+multiple.
 setup's second argument: { folder = "shift+z" }, or folder = false to bind each
 spec's key at WM mode's top level instead.
 
@@ -76,6 +79,7 @@ Needs ranma 0.2.2 or newer, the first with hide_workspace.
 | `width`, `height` | optional | Percent of the workspace, 10 to 100. Default: the `scratch.width` and `scratch.height` options. |
 | `cwd` | optional | The directory it starts in (`~/` is your home). Default: the focused pane's. |
 | `desc` | optional | What the which-key hint calls it. Default: its name. |
+| `multiple` | optional | `true`: every press starts another one instead of toggling the one there is. For a launcher, whose pane becomes whatever it launched. Its panes are not renamed, parked or found again; hide one with ranma's `move_to_scratchpad`. Default: `false`. |
 
 The program sees `RANMA_SCRATCH=<name>` in its environment. An unknown field, a duplicate name, or both or neither of `argv` and `cmd` is an error where `setup` was called.
 

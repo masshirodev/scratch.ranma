@@ -3,16 +3,17 @@
 local M = {}
 
 local FIELDS = { name = true, argv = true, cmd = true, key = true, width = true,
-                 height = true, cwd = true, desc = true }
+                 height = true, cwd = true, desc = true, multiple = true }
 
 local store = ranma.store("scratch")
 -- The workspaces scratch hid, per session: kept apart from the pane ids, whose
 -- keys are spec names.
 local hidden = ranma.store("scratch.hidden")
 local specs, names = {}, {}
--- The spec whose pane the next pane_open is: exec opens it after the bind
--- returns, so the id only arrives in the hook.
-local pending = nil
+-- The specs whose panes the next pane_opens are, oldest first: exec opens a pane
+-- after the bind returns, so the id only arrives in the hook, and a `multiple`
+-- spec's key may be pressed again before it does.
+local pending = {}
 -- The workspace last shown in each session, other than the parking one: where
 -- a program comes back to while the scratchpad (workspace 0) is up.
 local here = {}
@@ -67,6 +68,9 @@ local function check(spec, i)
       error(("scratch: %q: %s is a percent, 10-100"):format(name, k), 3)
     end
   end
+  if spec.multiple ~= nil and type(spec.multiple) ~= "boolean" then
+    error(("scratch: %q: multiple is true or false"):format(name), 3)
+  end
   for _, k in ipairs { "key", "cwd", "desc" } do
     if spec[k] ~= nil and type(spec[k]) ~= "string" then
       error(("scratch: %q: %s is a string"):format(name, k), 3)
@@ -97,9 +101,12 @@ end
 
 local function start(spec, st)
   if st.workspace == 0 then ranma.action("scratchpad_toggle") end
-  pending = spec.name
+  local entry = { name = spec.name }
+  pending[#pending + 1] = entry
   ranma.defer(3000, function()
-    if pending == spec.name then pending = nil end
+    for i, e in ipairs(pending) do
+      if e == entry then return table.remove(pending, i) end
+    end
   end)
   ranma.action("exec " .. line(spec))
 end
@@ -169,6 +176,7 @@ function M.toggle(name)
   local spec = specs[name]
   if not spec then return ranma.notify("scratch: no scratch named " .. tostring(name)) end
   local st = ranma.state()
+  if spec.multiple then return start(spec, st) end
   local p = find(name)
   if not p then return start(spec, st) end
   -- A pane that stayed after its program ended (remain_on_exit) has nothing
@@ -188,13 +196,17 @@ function M.toggle(name)
 end
 
 local function on_open(ev)
-  local name = pending
-  if not name then return end
-  pending = nil
+  local entry = table.remove(pending, 1)
+  if not entry then return end
+  local name = entry.name
   local p = ranma.pane(ev.pane)
   if not p then return end
-  store:set(name, ev.pane)
-  p:rename(name)
+  -- A `multiple` spec's panes are ordinary floats: none is kept to come back
+  -- to, and each keeps the title its program gives it.
+  if not specs[name].multiple then
+    store:set(name, ev.pane)
+    p:rename(name)
+  end
   p:focus()
   place(specs[name])
 end

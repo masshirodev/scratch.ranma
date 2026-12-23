@@ -14,10 +14,13 @@
 --   hidden        bring it back over the workspace you are on (a program
 --                 started in another session takes you to that session)
 --   ended         start it again (or respawn its pane, under remain_on_exit)
+-- A spec with multiple = true is not toggled: every press starts another one,
+-- an ordinary float from then on (ranma's own keys hide, move and close it).
 -- The palette's `scratch NAME` does the same, completing the names.
 --
 -- A spec: name (required), argv (a list of words) or cmd (a shell line), and
--- optionally key, width and height (percent of the workspace), cwd and desc.
+-- optionally key, width and height (percent of the workspace), cwd, desc and
+-- multiple.
 -- setup's second argument: { folder = "shift+z" }, or folder = false to bind each
 -- spec's key at WM mode's top level instead.
 --
